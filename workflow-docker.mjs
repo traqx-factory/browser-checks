@@ -19,6 +19,9 @@ try {
   await wait(62000); ok(/"workflow":"tick"[^\n]*"result":"finished"/.test(logs()), 'the every-minute schedule ran');
   for (const c of ['curl --version', 'jq --version', 'python3 --version']) { let v = ''; try { v = docker('exec', 'my-workflows', 'sh', '-c', c).split('\n')[0]; } catch {} ok(v, 'the image has ' + c.split(' ')[0], v); }
   ok(docker('run', '--rm', '--entrypoint', 'sh', 'my-workflows', '-c', 'ls -a /app').split('\n').every(f => !['.env', 'accounts.json'].includes(f)), 'no secrets inside the image');
+  // A project with one Python step and no packages must still reach an https address.
+  const lone = path.resolve('work/workflow-python'), at = /"address": "([^"]+)"/.exec(fs.readFileSync(path.join(lone, 'workflows/fetch/workflow.mjs'), 'utf8'))[1]; docker('build', '-t', 'lone', lone); docker('run', '-d', '--name', 'lone', '-p', '127.0.0.1:3001:3000', 'lone');
+  let said = ''; for (let i = 0; i < 20 && !said; i++) { await wait(500); try { said = await (await fetch(`http://127.0.0.1:3001/${at}`)).text(); } catch {} } ok(said === '200', 'a Python step with no packages can open an https address', said);
 } catch (e) { ok(false, 'stopped', (e.stderr || e.message).slice(-1500)); }
 console.log('\nThe container’s log:'); try { console.log(logs()); } catch {}
 console.log(bad ? bad + ' failed' : 'All passed'); process.exit(bad ? 1 : 0);
