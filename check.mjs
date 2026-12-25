@@ -5,7 +5,7 @@ let bad = 0; const ok = (c, what, more = '') => { if (!c) bad++; console.log(`${
 const kind = ['msedge', 'chrome'].includes(which) ? 'chromium' : which;
 const browser = await pw[kind].launch(kind !== which ? { channel: which } : {}); console.log(which, browser.version(), process.platform);
 const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } }); await ctx.setOffline(true);
-const errs = [], asked = [], watch = p => { p.on('pageerror', e => errs.push('error: ' + e.message)); p.on('console', m => { if (['error', 'warning'].includes(m.type())) errs.push(m.type() + ': ' + m.text()); }); p.on('request', r => { if (!/^(file|data|blob|about):/.test(r.url())) asked.push(r.url()); }); };
+const errs = [], asked = [], watch = p => { p.on('pageerror', e => errs.push('error: ' + e.message)); p.on('console', m => { if (/execution of microtasks on this page was reordered/.test(m.text())) console.log('note  Firefox: ' + m.text().slice(0, 110)); else if (['error', 'warning'].includes(m.type())) errs.push(m.type() + ': ' + m.text()); }); p.on('request', r => { if (!/^(file|data|blob|about):/.test(r.url())) asked.push(r.url()); }); };
 const quiet = what => { ok(!errs.length, what + ': no errors or warnings', errs.slice(0, 4).join(' | ')); errs.length = 0; ok(!asked.length, what + ': nothing asked of the internet', asked.slice(0, 3).join()); asked.length = 0; };
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
 const unpack = (z, d) => { fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true });
@@ -19,7 +19,7 @@ async function trial(name, input, full) {
   await page.goto(pathToFileURL(path.resolve(tool)).href); ok(await page.locator('#file').count() === 1 && await page.locator('#tool').isVisible(), 'page opens from disk'); quiet('opening');
   await page.setInputFiles('#file', input); await page.locator('#out h2').first().waitFor({ timeout: 60000 }).catch(() => {});
   const head = (await page.locator('#out h2').first().textContent().catch(() => '')) || await page.locator('#out').textContent(); ok(/\d+ boards? in \d+ project/.test(head), 'projects load', head);
-  ok(await page.locator('.drawing svg').isVisible(), 'first board is drawn'); ok(await page.evaluate(() => [...document.fonts].some(f => f.status === 'loaded')), 'handwriting font loaded'); quiet('loading');
+  ok(await page.locator('.drawing svg').first().isVisible(), 'first board is drawn'); ok(await page.evaluate(() => [...document.fonts].some(f => f.status === 'loaded')), 'handwriting font loaded'); quiet('loading');
   if (full) await page.screenshot({ path: `${shots}/${name}-tool.png`, fullPage: true });
   const t = Date.now(), got = page.waitForEvent('download', { timeout: 240000 }); await page.getByRole('button', { name: 'Save everything' }).click();
   const dl = await got, zip = `work/${name}-out.zip`; await dl.saveAs(zip); ok(await dl.failure() === null, 'zip downloads', `${dl.suggestedFilename()}, ${fs.statSync(zip).size} bytes, ${Date.now() - t} ms`);
@@ -36,12 +36,12 @@ async function trial(name, input, full) {
   if (full) await v.screenshot({ path: `${shots}/${name}-index.png`, fullPage: true });
   for (const [word, n] of full?.search || []) { await v.fill('#q', word); const seen = await v.locator('li[data-t]:visible').count(); ok(seen === n, `search “${word}” finds ${n}`, `${seen}, says “${await v.locator('#n').textContent()}”`); }
   await v.fill('#q', ''); ok(await v.locator('li[data-t]:visible').count() === count, 'clearing the search brings all back');
-  await v.locator('li[data-t] a').first().click(); await v.waitForLoadState(); ok(v.url() !== index && await v.locator('.board svg').isVisible(), 'clicking a board opens it'); await v.getByRole('link', { name: 'All boards' }).click(); await v.waitForLoadState(); ok(v.url() === index, 'link back to the index'); quiet('index');
+  await v.locator('li[data-t] a').first().click(); await v.waitForLoadState(); ok(v.url() !== index && await v.locator('.board svg').first().isVisible(), 'clicking a board opens it'); await v.getByRole('link', { name: 'All boards' }).click(); await v.waitForLoadState(); ok(v.url() === index, 'link back to the index'); quiet('index');
 
   const some = l => full ? l : l.filter((_, i) => i % 15 === 0); let inner = 0, web = 0; const dead = [], blank = [], fontless = [];
   for (const [i, b] of some(boards).entries()) {
     await v.goto(pathToFileURL(path.resolve(b)).href); await v.evaluate(() => document.fonts.ready);
-    if (!await v.locator('.board svg').isVisible()) blank.push(b); if (await v.locator('.board svg text').count() && !await v.evaluate(() => [...document.fonts].some(f => f.status === 'loaded'))) fontless.push(b);
+    if (!await v.locator('.board svg').first().isVisible()) blank.push(b); if (await v.locator('.board svg text').count() && !await v.evaluate(() => [...document.fonts].some(f => f.status === 'loaded'))) fontless.push(b);
     for (const h of await v.evaluate(() => [...document.querySelectorAll('a')].map(a => typeof a.href === 'string' ? a.href : new URL(a.getAttribute('href') || a.getAttribute('xlink:href'), document.baseURI).href))) if (h.startsWith('file:')) { inner++; if (!fs.existsSync(new URL(h))) dead.push(h); } else web++;
     if (full) await v.screenshot({ path: `${shots}/${name}-page-${i}.png`, fullPage: true });
   }

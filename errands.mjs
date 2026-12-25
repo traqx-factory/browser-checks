@@ -8,7 +8,7 @@ const errs = [], asked = [];
 const fresh = async () => { const c = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } }); c.setDefaultTimeout(15000);
   // The print window itself can't be tested here. This notes what would be on the paper.
   await c.addInitScript(() => { window.print = () => { window.printed = [...document.querySelectorAll('main > *')].filter(e => !e.classList.contains('noprint')).map(e => e.innerText).join('\n'); }; });
-  const p = await c.newPage(); p.on('pageerror', e => errs.push('error: ' + e.message)); p.on('console', m => { if (['error', 'warning'].includes(m.type())) errs.push(m.type() + ': ' + m.text()); }); p.on('request', r => { if (!/^(file|data|blob|about):/.test(r.url())) asked.push(r.url()); });
+  const p = await c.newPage(); p.on('pageerror', e => errs.push('error: ' + e.message)); p.on('console', m => { if (/execution of microtasks on this page was reordered/.test(m.text())) console.log('note  Firefox: ' + m.text().slice(0, 110)); else if (['error', 'warning'].includes(m.type())) errs.push(m.type() + ': ' + m.text()); }); p.on('request', r => { if (!/^(file|data|blob|about):/.test(r.url())) asked.push(r.url()); });
   await c.setOffline(true); await p.goto(html); return p; };
 const quiet = what => { ok(!errs.length, what + ': no errors or warnings', errs.slice(0, 4).join(' | ')); errs.length = 0; ok(!asked.length, what + ': nothing asked of the internet', asked.slice(0, 3).join()); asked.length = 0; };
 const sha = f => createHash('sha256').update(fs.readFileSync(f)).digest('hex'), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

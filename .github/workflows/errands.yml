@@ -20,9 +20,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm install --no-audit --no-fund
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
-        if: matrix.browser != 'msedge' && matrix.browser != 'chrome'
       # The tool isn't in this repository. The address works for a short time only.
       - name: Fetch the tool and check its fingerprint
         env: { ERRANDS_URL: '${{ secrets.ERRANDS_URL }}' }
@@ -32,6 +29,9 @@ jobs:
           mkdir "$RUNNER_TEMP/errands"
           PY=$(command -v python3 || command -v python)
           "$PY" -I -m zipfile -e "$RUNNER_TEMP/errands.zip" "$RUNNER_TEMP/errands"
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+        if: matrix.browser != 'msedge' && matrix.browser != 'chrome'
       - run: node errands.mjs ${{ matrix.browser }} "$RUNNER_TEMP/errands/Ledger Errands"
       - run: rm -rf "$RUNNER_TEMP/errands" "$RUNNER_TEMP/errands.zip"
         if: always()
