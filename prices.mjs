@@ -36,7 +36,8 @@ await part('A shop, week by week', async () => {
   await page.setInputFiles('#pd-file', put('x.csv', 'Action,Item number,Start price\nRevise,1.2E+11,5\n')); await says('#pd-file-notes', /Excel has shortened/);
 });
 await part('10,000 listings, and a phone-sized window', async () => {
-  await page.setInputFiles('#pd-file', put('big.csv', 'Action,Item number,Title,Start price\n' + Array.from({ length: 10000 }, (_, i) => `Revise,${200000000001 + i},Thing ${i},${10 + i % 50}.99`).join('\n'))); await says('#pd-file-msg', /10.000 prices/); await page.check('#pd-noauction'); const t0 = Date.now(); await k.all('All'); await says('#pd-due', /10.000 prices ready/); console.log('      took', Date.now() - t0, 'ms');
+  const big = () => page.setInputFiles('#pd-file', put('big.csv', 'Action,Item number,Title,Start price\n' + Array.from({ length: 10000 }, (_, i) => `Revise,${200000000001 + i},Thing ${i},${10 + i % 50}.99`).join('\n')));
+  await page.waitForTimeout(1100); await big(); await page.waitForTimeout(3000); console.log('note  the tool says:', (await t('#pd-file-msg')) || (await t('#pd-file-notes')).slice(0, 160)); await says('#pd-file-msg', /10.000 prices/); await page.check('#pd-noauction'); const t0 = Date.now(); await k.all('All'); await says('#pd-due', /10.000 prices ready/); console.log('      took', Date.now() - t0, 'ms');
   await page.setViewportSize({ width: 375, height: 800 }); ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, 'fits a phone-sized window');
 });
 await part('Closing the browser and coming back', async () => { await reopened(tool, async p => { await kit(p).rule('Kept', '5', '60'); }, async p => { ok(await p.locator('#pd-rules li', { hasText: 'Kept' }).count() === 1, 'rules are still there after the browser is closed'); }); });
