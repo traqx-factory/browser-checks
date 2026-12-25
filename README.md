@@ -27,3 +27,7 @@ All the wireframes are made up. This repository holds only the checks, not the t
 - `places.mjs`: [Places Keeper](https://traqxuser.gumroad.com/l/places-keeper)
 
 The tools aren't in this repository. We aren't connected with the companies whose services they work with.
+
+## Workflow Keeper
+
+`workflow-keeper.yml` checks Workflow Keeper, which turns exported Pipedream workflows into a Node project. `workflow.mjs` opens it offline in the same browsers with made-up exports. `workflow-docker.mjs` then builds the project's Docker image, sends it web requests and waits for a schedule. `workflow-page.mjs` tries the free tool on our website. The paid tool isn't in this repository.
