@@ -1,0 +1,40 @@
+name: Browser checks
+on: workflow_dispatch
+permissions: { contents: read }
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, browser: chromium }
+          - { os: ubuntu-latest, browser: firefox }
+          - { os: windows-latest, browser: msedge }
+          - { os: windows-latest, browser: chrome }
+          - { os: windows-latest, browser: firefox }
+          - { os: macos-latest, browser: webkit }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+        if: matrix.browser != 'msedge' && matrix.browser != 'chrome'
+      - run: npx esbuild ex-src.js --bundle --format=iife --outfile=ex.js --define:process.env.NODE_ENV='"production"' --define:process.env.IS_PREACT='"false"' --define:import.meta.env='{}' --loader:.woff2=dataurl --log-level=error
+      - run: python make.py || python3 make.py
+      # The tool isn't in this repository. The address works for a short time only.
+      - name: Fetch the tool and check its fingerprint
+        env: { TOOL_URL: '${{ secrets.TOOL_URL }}' }
+        run: |
+          curl -fsS -o "$RUNNER_TEMP/tool.html" "$TOOL_URL"
+          node -e 'const h=require("crypto").createHash("sha256").update(require("fs").readFileSync(process.argv[1])).digest("hex");console.log(h);process.exit(h==="d688bbfc2051188e39857bff3d856e196b3543d4f0ef07aabec0a64517f5015c"?0:1)' "$RUNNER_TEMP/tool.html"
+      - run: curl -fsS -o work/sample.zip https://traqxsoftware.com/samples/sample-wireframes.zip
+      - run: node check.mjs ${{ matrix.browser }} "$RUNNER_TEMP/tool.html"
+      - run: rm -f "$RUNNER_TEMP/tool.html"
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'pictures-${{ matrix.os }}-${{ matrix.browser }}', path: shots, retention-days: 14 }
