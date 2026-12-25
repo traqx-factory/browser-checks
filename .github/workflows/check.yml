@@ -24,7 +24,7 @@ jobs:
       - name: Fetch the tool and check its fingerprint
         env: { TOOL_URL: '${{ secrets.TOOL_URL }}' }
         run: |
-          curl -fsS -o "$RUNNER_TEMP/tool.html" "$TOOL_URL"
+          curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/tool.html" "$TOOL_URL"
           node -e 'const h=require("crypto").createHash("sha256").update(require("fs").readFileSync(process.argv[1])).digest("hex");console.log(h);process.exit(h==="d688bbfc2051188e39857bff3d856e196b3543d4f0ef07aabec0a64517f5015c"?0:1)' "$RUNNER_TEMP/tool.html"
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps ${{ matrix.browser }}

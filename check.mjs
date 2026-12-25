@@ -46,7 +46,8 @@ async function trial(name, input, full) {
     if (full) await v.screenshot({ path: `${shots}/${name}-page-${i}.png`, fullPage: true });
   }
   ok(!blank.length, 'every page shows its board', blank.join()); ok(!fontless.length, 'pages use the saved font', fontless.join()); ok(!dead.length, 'every link leads to a file', `${inner} inside, ${web} web${dead.length ? ', dead: ' + dead : ''}`); quiet('board pages');
-  for (const [from, to] of full?.links || []) { await v.goto(pathToFileURL(path.resolve(boards.find(b => path.basename(b) === from + '.html') || 'missing')).href); await v.locator('.board svg a').first().click({ timeout: 5000 }).catch(e => ok(false, 'click', e.message.split('\n')[0])); await v.waitForLoadState(); const h = (await v.locator('h1').textContent()).trim(); ok(h === to, `clicking the link on “${from}” opens “${to}”`, h); }
+  // A button is a shadow, a face and a label, each with the link. Click the face and the label as a person would, not the covered shadow.
+  for (const [from, to, spots] of full?.links || []) for (const spot of spots) { await v.goto(pathToFileURL(path.resolve(boards.find(b => path.basename(b) === from + '.html') || 'missing')).href); await v.locator(`.board svg a ${spot}`).first().click({ timeout: 5000, ...(spot === 'rect' ? { position: { x: 8, y: 8 } } : {}) }).catch(e => ok(false, 'click', e.message.split('\n')[0])); await v.waitForLoadState(); const h = (await v.locator('h1').textContent()).trim(); ok(h === to, `clicking the ${spot === 'rect' ? 'button' : 'words'} on “${from}” opens “${to}”`, h); }
 
   for (const [i, s] of some(svgs).entries()) {
     const base = path.basename(s, '.svg'), xml = fs.readFileSync(s, 'utf8'), [, w, h] = /<svg[^>]*?\swidth="([\d.]+)"[^>]*?\sheight="([\d.]+)"/.exec(xml) || []; await v.setViewportSize({ width: Math.max(300, Math.ceil(+w || 800)), height: Math.max(300, Math.ceil(+h || 600)) }); await v.goto(pathToFileURL(path.resolve(s)).href);
@@ -61,8 +62,8 @@ async function trial(name, input, full) {
   if (full?.png) { const f = files.find(f => /pictures used/.test(f) && f.endsWith('.png')); ok(f && PNG.sync.read(fs.readFileSync(f)).width === 200, 'the project’s own picture is saved'); }
 }
 const trials = [
-  ['sample', 'work/sample.zip', { search: [['bird’s nest', 1], ['zzz', 0]], links: [['Shop', 'Home']] }],
-  ['folder', 'work/folder.zip', { search: [['KAYAK', 1], ['crème', 1], ['harbour', 1]], links: [['Start', 'Café & prices #1 50%']], png: true }],
+  ['sample', 'work/sample.zip', { search: [['bird’s nest', 1], ['zzz', 0]], links: [['Shop', 'Home', ['text']], ['Home', 'Shop', ['rect', 'text']]] }],
+  ['folder', 'work/folder.zip', { search: [['KAYAK', 1], ['crème', 1], ['harbour', 1]], links: [['Start', 'Café & prices #1 50%', ['rect', 'text']]], png: true }],
   ['big', 'work/big.zip', null]];
 for (const t of trials) try { await trial(...t); } catch (e) { ok(false, t[0] + ' stopped', e.message.split('\n').slice(0, 3).join(' ')); }
 await browser.close(); console.log(`\n${bad ? bad + ' failed' : 'All passed'}`); process.exit(bad ? 1 : 0);
