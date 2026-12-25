@@ -1,0 +1,39 @@
+name: Ledger Errands website count
+# One visit and one link press on our own website, to see that its counter accepts both. Run by hand, once after publishing: it adds one to each total.
+on: workflow_dispatch
+permissions: { contents: read }
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i --no-save playwright@1
+      - run: |
+          cat > count.cjs <<'JS'
+          const { chromium } = require('playwright');
+          (async () => {
+            const site = 'https://ledgererrands.traqxsoftware.com/', got = [];
+            // Our counter leaves out automated browsers, so this one visit opens as an ordinary window.
+            const b = await chromium.launch({ channel: 'chrome', headless: false, args: ['--disable-blink-features=AutomationControlled'] });
+            const c = await b.newContext({ viewport: { width: 1280, height: 900 } }), p = await c.newPage();
+            c.on('response', async r => { if (r.url().endsWith('/api/count')) got.push([JSON.parse(r.request().postData()).kind, r.status()].join(' ')); });
+            p.on('pageerror', e => { console.log('PAGE ERROR', e.message); process.exitCode = 1; });
+            await p.goto(site); await p.waitForTimeout(4000); console.log('after visit:', got);
+            await p.click('a[data-buy]'); await p.waitForURL(/gumroad\.com\/l\/ledger-errands/); await p.waitForTimeout(2000);
+            console.log('after press:', got, p.url());
+            if (!got.includes('view 200') || !got.includes('press 200')) process.exitCode = 1;
+            for (const [n, w, u] of [['small-site-computer', 1280, site], ['small-site-phone', 390, site], ['home-computer', 1280, 'https://traqxsoftware.com/'], ['home-phone', 390, 'https://traqxsoftware.com/'], ['studio-phone', 390, 'https://traqxsoftware.com/firebase-studio-shutdown'], ['price-drop-computer', 1280, 'https://traqxsoftware.com/price-drop-file-maker']]) {
+              const q = await c.newPage(); await q.setViewportSize({ width: w, height: 900 }); await q.goto(u + '#test');
+              console.log(n, 'sideways scroll:', await q.evaluate(() => document.documentElement.scrollWidth > innerWidth));
+              await q.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 800) { scrollTo(0, y); await new Promise(r => setTimeout(r, 80)); } scrollTo(0, 0); });
+              await q.screenshot({ path: `shots/${n}.png`, fullPage: true }); await q.close();
+            }
+            await b.close();
+          })().catch(e => { console.error(e); process.exit(1); });
+          JS
+          xvfb-run -a node count.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots, retention-days: 7, if-no-files-found: ignore }
