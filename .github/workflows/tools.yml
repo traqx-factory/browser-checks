@@ -4,19 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       tool: { type: choice, required: true, options: [notices, studio, prices, tasks, places] }
+      safari_engine_only: { type: boolean, default: false }
 permissions: { contents: read }
 jobs:
   check:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-latest, browser: chromium }
-          - { os: ubuntu-latest, browser: firefox }
-          - { os: windows-latest, browser: msedge }
-          - { os: windows-latest, browser: chrome }
-          - { os: windows-latest, browser: firefox }
-          - { os: macos-latest, browser: webkit }
+        include: ${{ fromJSON(inputs.safari_engine_only && '[{"os":"ubuntu-latest","browser":"webkit"}]' || '[{"os":"ubuntu-latest","browser":"chromium"},{"os":"ubuntu-latest","browser":"firefox"},{"os":"ubuntu-latest","browser":"webkit"},{"os":"windows-latest","browser":"msedge"},{"os":"windows-latest","browser":"chrome"},{"os":"windows-latest","browser":"firefox"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults: { run: { shell: bash } }
