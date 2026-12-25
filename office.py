@@ -12,7 +12,7 @@ if what == 'tasks':
     names, n = book(os.path.join(root, 'my-tasks.xlsx')); ics = find('*.ics'); todos = 0
     for f in ics:
         with open(f, 'rb') as h: todos += len(icalendar.Calendar.from_ical(h.read()).walk('VTODO'))
-    tasks = [sum(1 for r in rows(f) if r.get('TYPE') == 'task') for f in find('todoist/*.csv')]
+    tasks = [sum(1 for r in rows(f) if r.get('TYPE') == 'task' and r.get('INDENT') == '1') for f in find('todoist/*.csv')]
     print(json.dumps({'sheets': names, 'rows': n, 'alone': book(os.path.join(root, 'alone.xlsx'))[1], 'ics': len(ics), 'todos': todos, 'todoist': sum(tasks), 'most': max(tasks)}))
 else:
     counts, lost = [], []

@@ -9,7 +9,7 @@ const kit = page => { page.on('dialog', d => d.accept());
   const rule = async (name, drop, floor) => { await page.fill('#r-name', name); await page.fill('#r-drop', drop); await page.fill('#r-floor', floor); await page.click('#pd-rule button:not(.plain)'); await page.locator('#pd-rules li', { hasText: name }).waitFor(); };
   const all = async name => { await page.check('#pd-all'); await page.selectOption('#pd-use', { label: `Use the rule “${name}”` }); await page.click('#pd-apply'); };
   return { t, put, says, load, rule, all }; };
-const page = await open(tool), k = kit(page), { t, put, says, load } = k;
+const page = await open(tool, { clock: null }), k = kit(page), { t, put, says, load } = k;
 
 await part('Practice file: rules, new prices and the file for eBay', async () => {
   ok(await page.locator('#pd-h1').isVisible(), 'opens from disk'); await page.click('#pd-sample'); await says('#pd-due', /7 prices ready/); await page.screenshot({ path: 'shots/prices-sample.png', fullPage: true }); await page.click('#pd-stop');
@@ -18,7 +18,7 @@ await part('Practice file: rules, new prices and the file for eBay', async () =>
   // Worked out here from the practice file: 10% off, to the nearest penny.
   for (const [what, id, was, now] of [['the jacket', '100000000001', 24.99, '22.49'], ['the scarf', '100000000003', 9.5, '8.55'], ['the book', '100000000004', 6, '5.40'], ['the atlas', '100000000005', 4.5, '4.05'], ['the lamp', '100000000006', 38, '34.20']]) ok(rows.some(r => r.includes(id) && r.includes(',' + now)) && Math.abs(was * .9 - now) < .011, `${what}: ${was.toFixed(2)} becomes ${now}`, rows.find(r => r.includes(id)));
   ok(rows.filter(r => /Size=[SM],?/.test(r) && r.includes('13.50') && r.includes('Variation')).length === 2 && rows.some(r => r.includes('14.85') && r.includes('Size=L')), 'every size of the shirt'); ok(!/quantity/i.test(up), 'quantities are left alone'); await page.screenshot({ path: 'shots/prices-made.png', fullPage: true });
-  await page.click('#pd-wipe'); ok(await page.locator('#pd-rules li').count() === 0, 'Delete everything works');
+  await page.click('#pd-wipe'); ok(await page.locator('#pd-rules li').count() === 0, 'Stop practising clears the practice rules');
 });
 await part('A shop, week by week', async () => {
   await load(put('a.csv', csv('20.00', '15.00'))); await says('#pd-file-msg', /4 prices found in 3 listings/); ok(await page.locator('#pd-table img').count() === 0, 'a title with code in it is shown as text');

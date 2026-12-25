@@ -1,6 +1,6 @@
 // UK subscription notices: used as a buyer would, opened from disk with the network off.
 import assert from 'node:assert/strict'; import { readFileSync, writeFileSync } from 'node:fs';
-import { which, folder, py, fs, path, execFileSync, unpack, open, save as keepFile, ok, part, start, finish, reopened } from './common.mjs';
+import { which, folder, py, fs, path, execFileSync, unpack, open as openTool, save as keepFile, ok, part, start, finish, reopened } from './common.mjs';
 const name = which, tool = path.join(folder, 'subscription-notices.html'), tmp = path.resolve('work') + path.sep;
 const SETTINGS = { business: 'Test Ltd', reply: 'help@example.com', cancelWords: 'Use your account page.', from: '14', to: '7', earlyFrom: '35', earlyTo: '28', cutoff: '1', refund: 'All of it.', refundLess: 'It won’t be reduced.' };
 await start();
@@ -14,7 +14,7 @@ const kit = (page) => {
 };
 
 await part('A first go, with the template', async () => {
-  const page = await open(tool, { clock: '2027-11-24T11:00:00Z' }), { press, tab, text, choose, openNotice, settings } = kit(page);
+  const page = await openTool(tool, { clock: '2027-11-24T11:00:00Z' }), { press, tab, text, choose, openNotice, settings } = kit(page);
   const first = await page.locator('body').innerText(); ok(/Older contracts aren’t covered, even when they renew/.test(first) && /not legal advice/.test(first) && /Not connected with Stripe/.test(first), 'opens from disk, with its notes on what it covers');
   await settings(); ok(/Your settings are complete/.test(await text()), 'settings fill in');
   await tab('customers'); await choose('Choose a CSV file', path.join(folder, 'customers-example.csv')); await page.getByText('Check customers-example.csv').waitFor(); if (await page.locator('#ok-unusedOk').count()) await page.check('#ok-unusedOk'); await page.check('#ok-pricesOk'); await press('Use these customers');
@@ -31,7 +31,7 @@ await part('Closing the browser and coming back', async () => {
 });
 
 await part('Every screen, with about 60 harder cases', async () => {
-  const page = await open(tool, { clock: null, timezoneId: 'America/New_York', viewport: { width: 1280, height: 720 } });
+  const page = await openTool(tool, { clock: null, timezoneId: 'America/New_York', viewport: { width: 1280, height: 720 } });
   const { press, tab, text, choose, openNotice } = kit(page), save = (t) => keepFile(page, () => press(t), `${t.replace(/\W+/g, '-')}${/draft/.test(t) ? '.zip' : /merge/.test(t) ? '.csv' : '.json'}`), shot = (n) => page.screenshot({ path: `shots/notices-${n}.png` });
   let t;
   // The example
