@@ -1,0 +1,47 @@
+name: Tool browser checks
+run-name: 'Browser checks: ${{ inputs.tool }}'
+on:
+  workflow_dispatch:
+    inputs:
+      tool: { type: choice, required: true, options: [notices, studio, prices, tasks, places] }
+permissions: { contents: read }
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, browser: chromium }
+          - { os: ubuntu-latest, browser: firefox }
+          - { os: windows-latest, browser: msedge }
+          - { os: windows-latest, browser: chrome }
+          - { os: windows-latest, browser: firefox }
+          - { os: macos-latest, browser: webkit }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      # The tools aren't in this repository. The address works for a short time only.
+      - name: Fetch the tools and check their fingerprint
+        env: { TOOLS_URL: '${{ secrets.TOOLS_URL }}' }
+        run: |
+          curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/tools.zip" "$TOOLS_URL"
+          node -e 'const h=require("crypto").createHash("sha256").update(require("fs").readFileSync(process.argv[1])).digest("hex");console.log(h);process.exit(h==="cbb32ec1e6c07fd4208a29e37f8cfde61d6797f32e5832f530aa04e9d20cda2e"?0:1)' "$RUNNER_TEMP/tools.zip"
+          mkdir "$RUNNER_TEMP/tools"
+          python -I -m zipfile -e "$RUNNER_TEMP/tools.zip" "$RUNNER_TEMP/tools"
+      - run: npm install --no-audit --no-fund
+      - run: python -m pip install -q openpyxl==3.1.5 icalendar==6.3.1
+        if: inputs.tool == 'tasks'
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+        if: matrix.browser != 'msedge' && matrix.browser != 'chrome'
+      - run: node ${{ inputs.tool }}.mjs ${{ matrix.browser }} "$RUNNER_TEMP/tools/${{ inputs.tool }}"
+      - run: rm -rf "$RUNNER_TEMP/tools" "$RUNNER_TEMP/tools.zip"
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'pictures-${{ inputs.tool }}-${{ matrix.os }}-${{ matrix.browser }}', path: shots, retention-days: 14 }

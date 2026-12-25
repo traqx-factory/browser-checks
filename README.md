@@ -15,3 +15,15 @@ All the wireframes are made up. This repository holds only the checks, not the t
 ## Ledger Errands
 
 `errands.mjs` does the same for [Ledger Errands](https://traqxuser.gumroad.com/l/ledger-errands): it runs the tool's four jobs, offline, on the made-up samples that come with it, then opens the draft emails with a separate mail reader (`eml.py`). The tool and its samples aren't in this repository either.
+
+## Five more tools
+
+`tools.yml` runs one of these at a time, in the same browsers, with made-up data and the network off:
+
+- `notices.mjs`: [UK subscription notices](https://traqxuser.gumroad.com/l/uk-subscription-notices)
+- `studio.mjs`: [Studio Mover](https://traqxuser.gumroad.com/l/studio-mover)
+- `prices.mjs`: [Price Drop File Maker](https://traqxuser.gumroad.com/l/price-drop-file-maker)
+- `tasks.mjs`: [Task List Keeper](https://traqxuser.gumroad.com/l/task-list-keeper)
+- `places.mjs`: [Places Keeper](https://traqxuser.gumroad.com/l/places-keeper)
+
+The tools aren't in this repository. We aren't connected with the companies whose services they work with.

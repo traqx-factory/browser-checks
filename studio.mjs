@@ -1,0 +1,15 @@
+// Studio Mover: opened from disk with the network off, on made-up projects.
+import { folder, fs, path, ok, open, save, part, start, finish, unpack, compare, expected, drop } from './common.mjs';
+const tool = path.join(folder, 'studio-mover.html'), WARN = 'Look for keys and passwords yourself before you upload this. Our check can miss some'; await start();
+for (const [id, file, what] of [['studio-sample', 'sample-studio-project.zip', 'The sample project'], ['studio-plain', 'plain.zip', 'A project with nothing to fix, dropped onto the page'], ['studio-keys', 'keys.zip', 'A project with keys in it']]) await part(what, async () => {
+  const p = await open(tool), out = p.locator('#out'), input = path.join(folder, 'in', file); ok(await p.locator('#drop').isVisible(), 'opens from disk');
+  if (id === 'studio-plain') await drop(p, '#drop', input); else await p.setInputFiles('#file', input); await out.locator('h2').waitFor(); ok(/\d+ things? to fix, \d+ to check/.test(await out.locator('h2').innerText()), 'the project loads', await out.locator('h2').innerText());
+  const make = p.getByRole('button', { name: 'Make my project' }), warn = out.locator('.note.warn', { hasText: WARN }); ok(await warn.count() === 1 && await warn.isVisible() && (await warn.boundingBox()).y < (await make.boundingBox()).y, 'before the download: the warning about keys and passwords shows, above the button');
+  if (id === 'studio-keys') ok(await out.getByText('The new zip has your keys in it too').isVisible(), 'says the new zip holds the keys too');
+  await save(p, () => p.getByRole('button', { name: 'Download this list as a CSV' }).click()); const zip = await save(p, () => make.click(), id + '.zip'); await out.getByText('Your project is downloading').waitFor(); const y = (await out.getByText('Your project is downloading').boundingBox()).y;
+  ok(await warn.count() === 2 && await warn.nth(1).isVisible() && (await warn.nth(1).boundingBox()).y > y, 'after the download: the warning shows again, under the download message'); await p.screenshot({ path: `shots/${id}.png`, fullPage: true });
+  const dir = `work/${id}`; unpack(zip, dir); compare(dir, expected()[id], 'the new zip'); const md = fs.readFileSync(path.join(dir, 'MOVING.md'), 'utf8'); ok(md.split('## Do these first')[1].trim().startsWith('- [ ] ' + WARN), 'inside the zip: the warning is the first thing to do in MOVING.md');
+  for (const f of ['package.json', '.devcontainer/devcontainer.json', '.vscode/tasks.json']) JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); ok(fs.existsSync(path.join(dir, 'Dockerfile')) && fs.existsSync(path.join(dir, 'compose.yaml')), 'the settings files read properly, and the Docker files are there'); await p.context().close();
+});
+await part('A file that isn’t a project', async () => { const p = await open(tool); fs.writeFileSync('work/not.zip', 'hello'); await p.setInputFiles('#file', 'work/not.zip'); await p.locator('#out .note.bad').waitFor(); ok(true, 'says so', await p.locator('#out .note.bad').innerText()); });
+await finish();
