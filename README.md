@@ -31,3 +31,7 @@ The tools aren't in this repository. We aren't connected with the companies whos
 ## Workflow Keeper
 
 `workflow-keeper.yml` checks Workflow Keeper, which turns exported Pipedream workflows into a Node project. `workflow.mjs` opens it offline in the same browsers with made-up exports. `workflow-docker.mjs` then builds the project's Docker image, sends it web requests and waits for a schedule. `workflow-page.mjs` tries the free tool on our website. The paid tool isn't in this repository.
+
+## Guide pages
+
+`guide-pages.yml` opens three of our guides and the list of closing dates at phone, tablet and computer width, tries their free tools and follows their links.
