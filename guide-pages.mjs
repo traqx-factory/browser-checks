@@ -10,11 +10,11 @@ const layout = p => p.evaluate(() => {
   return { wide: document.documentElement.scrollWidth - w, off: off.slice(0, 5), cut: cut.slice(0, 5), scrolls: [...document.querySelectorAll('.scroll, pre')].map(e => `${e.className || e.tagName} ${e.clientWidth} of ${e.scrollWidth}`) };
 });
 for (const u of pages) for (const width of [320, 390, 768, 1280]) try {
-  const phone = width < 500, c = await b.newContext({ viewport: { width, height: phone ? 800 : 900 }, acceptDownloads: true, deviceScaleFactor: phone ? 2 : 1, ...(phone && which !== 'firefox' ? { isMobile: true, hasTouch: true } : {}) }), p = await c.newPage(), errs = [], out = []; p.setDefaultTimeout(20000);
-  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text())); p.on('request', r => { if (/^http/.test(r.url()) && !r.url().startsWith(site)) out.push(r.url()); });
+  const phone = width < 500, c = await b.newContext({ viewport: { width, height: phone ? 800 : 900 }, acceptDownloads: true, deviceScaleFactor: phone ? 2 : 1, ...(phone && which !== 'firefox' ? { isMobile: true, hasTouch: true } : {}) }), p = await c.newPage(), errs = [], out = []; let shooting = false; p.setDefaultTimeout(20000);
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !shooting && errs.push(m.text())); p.on('request', r => { if (/^http/.test(r.url()) && !r.url().startsWith(site)) out.push(r.url()); });
   console.log(`\n== ${u} at ${width}`); const r = await p.goto(`${site}/${u}#test`); ok(r.status() === 200, 'opens');
   const shape = async when => { const l = await layout(p); ok(l.wide <= 0, `${when}: doesn’t scroll sideways`, l.wide); ok(!l.off.length, `${when}: nothing past the edge`, l.off.join(' | ')); ok(!l.cut.length, `${when}: nothing cut off`, l.cut.join(' | ')); if (l.scrolls.length) console.log('note  ' + l.scrolls.join('; ')); };
-  const pic = (n, o = {}) => p.screenshot({ path: `shots/${u}-${width}-${n}.png`, ...o });
+  const pic = async (n, o = {}) => { shooting = true; await p.screenshot({ path: `shots/${u}-${width}-${n}.png`, ...o }); await p.waitForTimeout(100); shooting = false; }; // Playwright adds its own style for a picture, which the page rightly refuses.
   await shape('page'); await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { scrollTo(0, y); await new Promise(r => setTimeout(r, 30)); } scrollTo(0, 0); });
   ok(await p.evaluate(() => [...document.images].every(i => i.complete && i.naturalWidth)), 'pictures load'); await pic('top'); await pic('full', { fullPage: true });
   if (u.startsWith('zendesk')) {
@@ -40,6 +40,6 @@ for (const u of pages) for (const width of [320, 390, 768, 1280]) try {
 } catch (e) { ok(false, `${u} at ${width} stopped`, e.message.slice(0, 600)); }
 if (which === 'chromium') { console.log('\n== links'); const c = await b.newContext(), p = await c.newPage();
   for (const [h, t] of links) { if (/^mailto:/.test(h)) { console.log('note  ' + h); continue; }
-    try { if (h.startsWith(site)) { const [a, id] = h.split('#'), r = await p.goto(a + '#test'); ok(r.status() === 200 && (!id || await p.evaluate(i => !!document.getElementById(i), id)), h.slice(site.length), t); }
+    try { if (h.startsWith(site)) { const [a, id] = h.split('#'); if (a.endsWith('.zip')) { ok((await c.request.get(a)).status() === 200, a.slice(site.length), t); continue; } await p.goto('about:blank'); const r = await p.goto(a + '#test'); ok(r.status() === 200 && (!id || await p.evaluate(i => !!document.getElementById(i), id)), h.slice(site.length), t); }
       else { const r = await c.request.get(h, { timeout: 25000 }), s = r.status(); if ([401, 403, 429].includes(s)) console.log(`look  ${s} ${h}  [${t}]`); else ok(s < 400, `${s} ${h}`, t); } } catch (e) { console.log(`look  ${h} ${e.message.slice(0, 120)}`); } } }
 await b.close(); console.log(bad ? '\n' + bad + ' failed' : '\nAll passed'); process.exit(bad ? 1 : 0);
