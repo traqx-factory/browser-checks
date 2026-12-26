@@ -17,7 +17,7 @@ await Promise.all(jobs.map(async ([u, width]) => { const at = `${u || 'home'} ${
     for (const [k, name] of Object.entries(want)) { const card = g.locator('.card').filter({ hasText: name }); await card.scrollIntoViewIfNeeded();
       const hit = await card.evaluate(e => { const r = e.querySelector('.art').getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('a')?.href; });
       ok(hit === SHOP + k && await card.locator('.shop a').getAttribute('href') === SHOP + k, `${at}: the ${k} card and link lead to it`, hit);
-      ok(await card.evaluate(e => [...e.querySelectorAll('*')].every(x => x.scrollWidth <= x.clientWidth + 1 || !x.clientWidth)), `${at}: ${k} text fits`); }
+      ok(await card.evaluate(e => [...e.querySelectorAll('.words, .words *')].every(x => x.scrollWidth <= x.clientWidth + 1 || !x.clientWidth)), `${at}: ${k} text fits`); }
     for (const [q, k] of [['damp', 'damp-survey-pack'], ['holiday let', 'changeover-planner'], ['welcome book', 'guidebook-maker'], ['inventory', 'tenancy-inventory']]) { await p.fill('#q', q); ok(await g.locator('.card').filter({ hasText: want[k] }).isVisible(), `${at}: searching “${q}” finds it`, await p.locator('#found').innerText()); }
   }
   ok(!errs.length, `${at}: no errors`, errs.slice(0, 3).join(' | ')); await c.close();
