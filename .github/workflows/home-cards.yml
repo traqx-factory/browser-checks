@@ -1,0 +1,24 @@
+name: Home card checks
+on:
+  workflow_dispatch:
+    inputs:
+      site: { description: 'Address of the site to check, with no slash at the end', required: true, default: 'https://traqxsoftware.com' }
+permissions: { contents: read }
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix: { browser: [chromium, webkit, firefox] }
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund --prefix "$RUNNER_TEMP/x" playwright@1.66.1 && ln -s "$RUNNER_TEMP/x/node_modules" node_modules
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node home-cards.mjs ${{ matrix.browser }} "$SITE"
+        env: { SITE: '${{ inputs.site }}' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'pictures-home-${{ matrix.browser }}', path: shots, retention-days: 14 }

@@ -35,3 +35,7 @@ The tools aren't in this repository. We aren't connected with the companies whos
 ## Guide pages
 
 `guide-pages.yml` opens three of our guides and the list of closing dates at phone, tablet and computer width, tries their free tools and follows their links.
+
+## Home page cards
+
+`home-cards.yml` checks the home page cards that lead straight to Gumroad, and the inventory link on the rental income page, at phone, tablet and computer width.
